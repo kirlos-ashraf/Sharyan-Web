@@ -39,37 +39,11 @@
 ## 4️⃣ نسخ قواعد الأمان (Security Rules)
 1. ارجع لصفحة **Firestore Database**.
 2. اختر لسان التبويب **Rules**.
-3. امسح الكود القديم والصق الكود ده (نفس اللي في `FIREBASE-ARCHITECTURE.md`):
+3. استبدل القواعد الحالية بمحتوى ملف `firestore.rules` الموجود في المستودع.
+4. اضغط **Publish**. لا تستخدم قواعد `FIREBASE-ARCHITECTURE.md` القديمة؛ ملف `firestore.rules` هو المصدر المعتمد.
 
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    
-    function isAuthenticated() { return request.auth != null; }
-    function isOwner(userId) { return request.auth.uid == userId; }
-    function isAdmin() { return request.auth.token.role == 'admin'; }
-
-    // 👤 المستخدمين: كل واحد يشوف بياناته بس
-    match /users/{userId} {
-      allow read: if isAuthenticated() && (isOwner(userId) || isAdmin());
-      allow write: if isAuthenticated() && isOwner(userId);
-    }
-
-    // 🩸 المخزون: الكل يشوف، بس الآدمين يعدل
-    match /inventory/{bloodType} {
-      allow read: if true;
-      allow write: if isAuthenticated() && isAdmin();
-    }
-
-    // 📅 المواعيد: المتبرع يشوف مواعيده، والآدمين يشوف الكل
-    match /appointments/{appointmentId} {
-      allow read, write: if isAuthenticated() && (resource.data.donor_uid == request.auth.uid || isAdmin());
-    }
-  }
-}
-```
-4. اضغط **Publish**.
+### إنشاء أول حساب Admin
+أنشئ حساب المستخدم الأول من **Firebase Authentication**، ثم أنشئ مستندًا في `users` باستخدام UID نفسه كمعرّف المستند وأضف `role: "admin"` من **Firestore Console**. وحدة التحكم تتجاوز قواعد العميل؛ لا تنشئ أول Admin من صفحة عامة في الموقع ولا تسمح بتغيير الدور من ملف المستخدم.
 
 ---
 

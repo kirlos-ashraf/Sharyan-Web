@@ -1,27 +1,82 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Function to check if user is staff
-    function isStaff() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'doctor', 'staff', 'receptionist'];
+
+    function isAuthenticated() {
+      return request.auth != null;
     }
-    
-    // Function to check if user is admin
+
+    function hasUserProfile() {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isStaff() {
+      return hasUserProfile() && userRole() in ['admin', 'doctor', 'staff', 'receptionist'];
+    }
+
     function isAdmin() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return hasUserProfile() && userRole() == 'admin';
+    }
+
+    function isReceptionist() {
+      return hasUserProfile() && userRole() == 'receptionist';
+    }
+
+    function isDonor() {
+      return hasUserProfile() && userRole() == 'donor';
+    }
+
+    function isDonorProfile(userId) {
+      return isAuthenticated()
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.role == 'donor'
+        && request.resource.data.keys().hasOnly([
+          'name', 'email', 'civilId', 'phone', 'age', 'bloodType',
+          'medicalNotes', 'role', 'uid', 'createdAt', 'lastDonation'
+        ]);
+    }
+
+    function isValidDonorAppointment() {
+      return isDonor()
+        && request.resource.data.keys().hasAll([
+          'donorName', 'donor_uid', 'bloodType', 'date', 'timeSlot',
+          'location', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'donorName', 'donor_uid', 'bloodType', 'date', 'timeSlot',
+          'location', 'status', 'createdAt'
+        ])
+        && request.resource.data.donor_uid == request.auth.uid
+        && request.resource.data.donorName is string
+        && request.resource.data.bloodType is string
+        && request.resource.data.date is string
+        && request.resource.data.timeSlot is string
+        && request.resource.data.location is string
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt is timestamp;
     }
 
     // 1. Inventory & Records: Only Doctors/Staff and Admin
     match /inventory/{item} {
       allow read: if isStaff();
-      allow write: if isAdmin() || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['doctor', 'staff'];
+      allow write: if isAdmin() || (
+        hasUserProfile() && userRole() in ['doctor', 'staff']
+      );
     }
 
-    // 2. Appointments: Receptionists and Admins
+    // 2. Donors can book/read their own appointments; staff can manage them
     match /appointments/{appointment} {
-      allow read: if isStaff();
-      allow write: if isAdmin() || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'receptionist' || request.auth != null;
+      allow read: if isStaff() || (
+        isAuthenticated() && resource.data.donor_uid == request.auth.uid
+      );
+      allow create: if isAdmin() || isReceptionist() || isValidDonorAppointment();
+      allow update, delete: if isAdmin() || isReceptionist();
     }
 
     // 3. Activity Log: Admins Only
@@ -29,10 +84,20 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // 4. Staff Management: Admin can manage all, Users can manage their own profile
+    // 4. Staff Management: only admins can manage roles and staff records
     match /users/{userId} {
-      allow read: if isStaff() || request.auth.uid == userId;
-      allow write: if isAdmin() || request.auth.uid == userId;
+      allow read: if isStaff() || (isAuthenticated() && request.auth.uid == userId);
+      allow create: if isAdmin() || isDonorProfile(userId);
+      allow update: if isAdmin() || (
+        isAuthenticated()
+        && request.auth.uid == userId
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'email', 'civilId', 'phone', 'age', 'bloodType', 'medicalNotes'
+        ])
+      );
+      allow delete: if isAdmin();
     }
   }
 }

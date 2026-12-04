@@ -173,18 +173,48 @@ function initializeInventoryListener() {
         snapshot.forEach(doc => {
             const data = doc.data();
             const card = document.createElement('div');
-            card.className = `stat-card ${data.status === 'critical' ? 'critical' : ''}`;
-            card.innerHTML = `
-                <h3>${data.type}</h3>
-                <div class="value">${data.units} <span style="font-size: 14px; color: #94a3b8">Bags</span></div>
-                <div class="trend" style="color: ${data.status === 'good' ? '#10b981' : '#dc2626'}">
-                    ${data.status.toUpperCase()}
-                </div>
-                <div style="margin-top: 15px; display: flex; gap: 10px;">
-                    <button onclick="updateStock('${doc.id}', 1)" style="flex:1; background: #e2e8f0; border:none; padding: 5px; cursor: pointer; border-radius: 4px;">+</button>
-                    <button onclick="updateStock('${doc.id}', -1)" style="flex:1; background: #e2e8f0; border:none; padding: 5px; cursor: pointer; border-radius: 4px;">-</button>
-                </div>
-            `;
+            const status = typeof data.status === 'string' ? data.status : '';
+            card.className = `stat-card ${status === 'critical' ? 'critical' : ''}`;
+
+            const heading = document.createElement('h3');
+            heading.textContent = typeof data.type === 'string' ? data.type : '';
+            card.appendChild(heading);
+
+            const value = document.createElement('div');
+            value.className = 'value';
+            value.appendChild(document.createTextNode(String(data.units ?? '')));
+            const units = document.createElement('span');
+            units.style.fontSize = '14px';
+            units.style.color = '#94a3b8';
+            units.textContent = 'Bags';
+            value.appendChild(document.createTextNode(' '));
+            value.appendChild(units);
+            card.appendChild(value);
+
+            const trend = document.createElement('div');
+            trend.className = 'trend';
+            trend.style.color = status === 'good' ? '#10b981' : '#dc2626';
+            trend.textContent = status.toUpperCase();
+            card.appendChild(trend);
+
+            const controls = document.createElement('div');
+            controls.style.marginTop = '15px';
+            controls.style.display = 'flex';
+            controls.style.gap = '10px';
+            [1, -1].forEach(change => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.style.flex = '1';
+                button.style.background = '#e2e8f0';
+                button.style.border = 'none';
+                button.style.padding = '5px';
+                button.style.cursor = 'pointer';
+                button.style.borderRadius = '4px';
+                button.textContent = change > 0 ? '+' : '-';
+                button.addEventListener('click', () => window.updateStock(doc.id, change));
+                controls.appendChild(button);
+            });
+            card.appendChild(controls);
             grid.appendChild(card);
         });
     });
@@ -491,26 +521,62 @@ async function loadDailyAppointments() {
         onSnapshot(q, (snapshot) => {
             tableBody.innerHTML = '';
             snapshot.forEach(doc => {
-                const statusClass = data.status === 'pending' ? 'tag-pending' : 'tag-arrived';
+                const data = doc.data();
                 const row = document.createElement('tr');
                 row.style.borderBottom = "1px solid #f1f5f9";
-                row.innerHTML = `
-                    <td style="padding: 15px;">
-                        <div style="font-weight:700;">${data.donorName}</div>
-                        <div style="font-size:11px; color:#64748b;">${data.location} | ${data.timeSlot}</div>
-                    </td>
-                    <td><span class="blood-badge-small" style="background:#fee2e2; color:#dc2626; padding:4px 10px; border-radius:6px; font-weight:800;">${data.bloodType}</span></td>
-                    <td>
-                        <span style="padding:4px 8px; border-radius:6px; font-size:11px; font-weight:bold; background:#f1f5f9; color:#475569;">
-                            ${data.status.toUpperCase()}
-                        </span>
-                    </td>
-                    <td>
-                        <button onclick="checkInDonor('${doc.id}')" style="background:#10b981; color:white; border:none; padding:8px 16px; border-radius:8px; cursor:pointer; font-weight:600; transition:0.2s;">
-                            Check In ✅
-                        </button>
-                    </td>
-                `;
+
+                const detailsCell = document.createElement('td');
+                detailsCell.style.padding = '15px';
+                const donorName = document.createElement('div');
+                donorName.style.fontWeight = '700';
+                donorName.textContent = typeof data.donorName === 'string' ? data.donorName : '';
+                const appointmentDetails = document.createElement('div');
+                appointmentDetails.style.fontSize = '11px';
+                appointmentDetails.style.color = '#64748b';
+                appointmentDetails.textContent = `${data.location || ''} | ${data.timeSlot || ''}`;
+                detailsCell.append(donorName, appointmentDetails);
+                row.appendChild(detailsCell);
+
+                const bloodTypeCell = document.createElement('td');
+                const bloodType = document.createElement('span');
+                bloodType.className = 'blood-badge-small';
+                bloodType.style.background = '#fee2e2';
+                bloodType.style.color = '#dc2626';
+                bloodType.style.padding = '4px 10px';
+                bloodType.style.borderRadius = '6px';
+                bloodType.style.fontWeight = '800';
+                bloodType.textContent = typeof data.bloodType === 'string' ? data.bloodType : '';
+                bloodTypeCell.appendChild(bloodType);
+                row.appendChild(bloodTypeCell);
+
+                const statusCell = document.createElement('td');
+                const status = document.createElement('span');
+                status.style.padding = '4px 8px';
+                status.style.borderRadius = '6px';
+                status.style.fontSize = '11px';
+                status.style.fontWeight = 'bold';
+                status.style.background = '#f1f5f9';
+                status.style.color = '#475569';
+                status.textContent = typeof data.status === 'string' ? data.status.toUpperCase() : '';
+                statusCell.appendChild(status);
+                row.appendChild(statusCell);
+
+                const actionCell = document.createElement('td');
+                const checkInButton = document.createElement('button');
+                checkInButton.type = 'button';
+                checkInButton.style.background = '#10b981';
+                checkInButton.style.color = 'white';
+                checkInButton.style.border = 'none';
+                checkInButton.style.padding = '8px 16px';
+                checkInButton.style.borderRadius = '8px';
+                checkInButton.style.cursor = 'pointer';
+                checkInButton.style.fontWeight = '600';
+                checkInButton.style.transition = '0.2s';
+                checkInButton.textContent = 'Check In ✅';
+                checkInButton.addEventListener('click', () => window.checkInDonor(doc.id));
+                actionCell.appendChild(checkInButton);
+                row.appendChild(actionCell);
+
                 tableBody.appendChild(row);
             });
             if (snapshot.empty) {

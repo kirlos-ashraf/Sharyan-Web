@@ -141,18 +141,14 @@
 
         <div class="staff-footer">
             &copy; 2026 Sharyan Health Group. All rights reserved.
-            <div style="margin-top: 10px;">
-                <a href="javascript:void(0)" onclick="setupFirstAdmin()"
-                    style="color: #cbd5e1; text-decoration: none; font-size: 10px;">System Setup (One-time)</a>
-            </div>
         </div>
     </div>
 
     <!-- Firebase Logic -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js";
-        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+        import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+        import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
 
         // Reuse config
         const firebaseConfig = {
@@ -167,30 +163,6 @@
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
-
-        // --- NEW: Admin Setup Logic ---
-        window.setupFirstAdmin = async () => {
-            const email = prompt("Enter email for FIRST Admin:", "admin@sharyan.com");
-            const pass = prompt("Enter password:", "Admin12345");
-            if (!email || !pass) return;
-
-            try {
-                const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
-                const uid = userCredential.user.uid;
-
-                await setDoc(doc(db, "users", uid), {
-                    name: "System Admin",
-                    email: email,
-                    role: "admin",
-                    uid: uid,
-                    createdAt: new Date()
-                });
-
-                alert("✅ Admin Account Created! You can now log in.");
-            } catch (error) {
-                alert("Setup Failed (Maybe account already exists?): " + error.message);
-            }
-        };
 
         window.handleStaffLogin = async (e) => {
             e.preventDefault();

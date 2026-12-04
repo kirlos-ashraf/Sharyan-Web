@@ -133,54 +133,7 @@ db.collection("inventory").onSnapshot((snapshot) => {
 
 ## 3. 🛡️ Security Rules (Privacy First)
 
-These rules ensure medical data privacy and secure the inventory.
-
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    
-    // Helper functions
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-    
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-    
-    function isAdmin() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
-    // 👤 Users Collection
-    // Donors can read/write ONLY their own profile
-    // Admins can read all profiles
-    match /users/{userId} {
-      allow read: if isAuthenticated() && (isOwner(userId) || isAdmin());
-      allow write: if isAuthenticated() && isOwner(userId); // Basic info update
-      // Sensitive medical fields should be protected via Cloud Functions
-    }
-
-    // 🩸 Inventory Collection
-    // Public read (everyone sees availability)
-    // ONLY Admins can update stock levels
-    match /inventory/{bloodType} {
-      allow read: if true;
-      allow write: if isAuthenticated() && isAdmin();
-    }
-
-    // 📅 Appointments Collection
-    // Donors can create/read their own appointments
-    // Admins can manage all
-    match /appointments/{appointmentId} {
-      allow read: if isAuthenticated() && (resource.data.donor_uid == request.auth.uid || isAdmin());
-      allow create: if isAuthenticated() && request.resource.data.donor_uid == request.auth.uid;
-      allow update: if isAuthenticated() && (resource.data.donor_uid == request.auth.uid || isAdmin());
-    }
-  }
-}
-```
+The deployed rules are maintained in [`firestore.rules`](firestore.rules), which is the single source of truth. Do not copy the outdated examples from this document; use the repository rules file when deploying or reviewing access control.
 
 ## 4. 🔑 Authentication Strategy
 
